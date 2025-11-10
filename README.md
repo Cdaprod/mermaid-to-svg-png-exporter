@@ -1,0 +1,1 @@
+For generating image and video assets from mermaid code.

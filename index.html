@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mermaid to Image Exporter</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.6.1/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            border-radius: 8px;
+            padding: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        h1 {
+            margin-top: 0;
+            color: #333;
+        }
+        .highlight {
+            background: #fff3cd;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            border-left: 4px solid #ffc107;
+        }
+        textarea {
+            width: 100%;
+            min-height: 200px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+        .controls {
+            margin: 20px 0;
+            display: grid;
+            gap: 15px;
+        }
+        .control-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        label {
+            font-weight: 500;
+            min-width: 140px;
+        }
+        select, input[type="number"] {
+            padding: 8px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .render-btn {
+            background: #4CAF50;
+            color: white;
+        }
+        .render-btn:hover {
+            background: #45a049;
+        }
+        .download-btn {
+            background: #2196F3;
+            color: white;
+        }
+        .download-btn:hover {
+            background: #0b7dda;
+        }
+        .download-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .preview {
+            margin-top: 20px;
+            padding: 20px;
+            background: #fafafa;
+            border: 2px solid #e0e0e0;
+            border-radius: 4px;
+            overflow: auto;
+            max-height: 600px;
+        }
+        .preview-full {
+            background: white;
+            display: inline-block;
+            padding: 20px;
+        }
+        .preview svg {
+            display: block;
+        }
+        .error {
+            color: #d32f2f;
+            padding: 10px;
+            background: #ffebee;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+        .info {
+            color: #666;
+            font-size: 14px;
+            margin-top: 10px;
+            padding: 10px;
+            background: #e8f5e9;
+            border-radius: 4px;
+        }
+        .examples {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e3f2fd;
+            border-radius: 4px;
+        }
+        .examples h3 {
+            margin-top: 0;
+        }
+        .example-btn {
+            background: #607d8b;
+            color: white;
+            padding: 8px 16px;
+            margin: 5px;
+            font-size: 14px;
+        }
+        .example-btn:hover {
+            background: #546e7a;
+        }
+        canvas {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 Mermaid Diagram → Video Asset</h1>
+        
+        <div class="highlight">
+            <strong>💡 Full Resolution Export:</strong> This tool renders your entire diagram at full size and exports it as a high-quality PNG or SVG - perfect for video editors like Premiere, DaVinci Resolve, or Final Cut!
+        </div>
+        
+        <textarea id="mermaidInput" placeholder="Paste your Mermaid diagram code here...">graph LR
+    A[Video Idea] --> B[Script]
+    B --> C[Storyboard]
+    C --> D[Record]
+    D --> E[Edit]
+    E --> F[Add Graphics]
+    F --> G[Export]
+    G --> H[Upload]
+    H --> I[Publish]</textarea>
+        
+        <div class="controls">
+            <div class="control-row">
+                <label>Background:</label>
+                <select id="bgColor">
+                    <option value="white">White</option>
+                    <option value="transparent">Transparent</option>
+                    <option value="#f0f0f0">Light Gray</option>
+                    <option value="#000000">Black</option>
+                </select>
+            </div>
+            
+            <div class="control-row">
+                <label>Scale (for PNG):</label>
+                <input type="number" id="scale" value="2" min="1" max="5" step="0.5">
+                <span style="color: #666; font-size: 14px;">(2x = HD, 3x = 4K quality)</span>
+            </div>
+            
+            <div class="control-row">
+                <button class="render-btn" onclick="renderDiagram()">🔄 Render Full Diagram</button>
+                <button class="download-btn" id="downloadPNG" onclick="downloadPNG()" disabled>⬇️ Download PNG</button>
+                <button class="download-btn" id="downloadSVG" onclick="downloadSVG()" disabled>⬇️ Download SVG</button>
+            </div>
+        </div>
+        
+        <div class="info" id="info"></div>
+        
+        <div class="preview" id="preview">
+            <p style="color: #999;">Your full diagram will appear here (scroll to see all)...</p>
+        </div>
+
+        <div class="examples">
+            <h3>Quick Examples:</h3>
+            <button class="example-btn" onclick="loadExample('flowchart')">Flowchart</button>
+            <button class="example-btn" onclick="loadExample('sequence')">Sequence Diagram</button>
+            <button class="example-btn" onclick="loadExample('timeline')">Timeline</button>
+        </div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        mermaid.initialize({ 
+            startOnLoad: false,
+            theme: 'default',
+            securityLevel: 'loose'
+        });
+
+        let currentSVG = null;
+        let svgElement = null;
+
+        const examples = {
+            flowchart: `graph TD
+    Start[Project Kickoff] --> Research[Market Research]
+    Research --> Design[Design Phase]
+    Design --> Dev1[Backend Development]
+    Design --> Dev2[Frontend Development]
+    Dev1 --> Integration[System Integration]
+    Dev2 --> Integration
+    Integration --> Testing[QA Testing]
+    Testing --> Bug{Bugs Found?}
+    Bug -->|Yes| Fix[Fix Issues]
+    Fix --> Testing
+    Bug -->|No| Deploy[Deploy to Production]
+    Deploy --> Monitor[Monitor Performance]
+    Monitor --> End[Project Complete]`,
+            sequence: `sequenceDiagram
+    participant User
+    participant App
+    participant API
+    participant Database
+    participant Cache
+    User->>App: Open Application
+    App->>API: Request Data
+    API->>Cache: Check Cache
+    alt Cache Hit
+        Cache-->>API: Return Cached Data
+    else Cache Miss
+        API->>Database: Query Database
+        Database-->>API: Return Fresh Data
+        API->>Cache: Update Cache
+    end
+    API-->>App: Send Response
+    App-->>User: Display Content`,
+            timeline: `gantt
+    title Video Production Timeline
+    dateFormat YYYY-MM-DD
+    section Pre-Production
+    Concept Development    :a1, 2024-01-01, 7d
+    Script Writing        :a2, after a1, 10d
+    Storyboarding         :a3, after a2, 5d
+    Location Scouting     :a4, after a2, 7d
+    section Production
+    Day 1 Shooting        :b1, after a3, 1d
+    Day 2 Shooting        :b2, after b1, 1d
+    Day 3 Shooting        :b3, after b2, 1d
+    section Post-Production
+    Rough Cut            :c1, after b3, 7d
+    Visual Effects       :c2, after c1, 10d
+    Sound Design         :c3, after c1, 8d
+    Color Grading        :c4, after c2, 5d
+    Final Export         :c5, after c4, 2d`
+        };
+
+        function loadExample(type) {
+            document.getElementById('mermaidInput').value = examples[type];
+            renderDiagram();
+        }
+
+        async function renderDiagram() {
+            const input = document.getElementById('mermaidInput').value.trim();
+            const preview = document.getElementById('preview');
+            const downloadPNG = document.getElementById('downloadPNG');
+            const downloadSVG = document.getElementById('downloadSVG');
+            const info = document.getElementById('info');
+            
+            if (!input) {
+                preview.innerHTML = '<p class="error">Please enter some Mermaid code!</p>';
+                return;
+            }
+
+            try {
+                preview.innerHTML = '<p style="color: #999;">Rendering full diagram...</p>';
+                
+                const id = 'mermaid-' + Date.now();
+                const { svg } = await mermaid.render(id, input);
+                
+                const wrapper = document.createElement('div');
+                wrapper.className = 'preview-full';
+                wrapper.innerHTML = svg;
+                
+                preview.innerHTML = '';
+                preview.appendChild(wrapper);
+                
+                currentSVG = svg;
+                svgElement = wrapper.querySelector('svg');
+                
+                downloadPNG.disabled = false;
+                downloadSVG.disabled = false;
+                
+                const width = svgElement.viewBox.baseVal.width || svgElement.width.baseVal.value;
+                const height = svgElement.viewBox.baseVal.height || svgElement.height.baseVal.value;
+                
+                info.innerHTML = `<strong>✓ Success!</strong> Diagram rendered at ${Math.round(width)}×${Math.round(height)}px. Ready to download!`;
+            } catch (error) {
+                preview.innerHTML = `<p class="error">Error: ${error.message}</p>`;
+                downloadPNG.disabled = true;
+                downloadSVG.disabled = true;
+                info.innerHTML = '';
+                currentSVG = null;
+            }
+        }
+
+        function downloadSVG() {
+            if (!currentSVG) return;
+            
+            const bgColor = document.getElementById('bgColor').value;
+            let svgToDownload = currentSVG;
+            
+            if (bgColor !== 'transparent') {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(currentSVG, 'image/svg+xml');
+                const svg = doc.querySelector('svg');
+                
+                const rect = doc.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                rect.setAttribute('width', '100%');
+                rect.setAttribute('height', '100%');
+                rect.setAttribute('fill', bgColor);
+                svg.insertBefore(rect, svg.firstChild);
+                
+                svgToDownload = new XMLSerializer().serializeToString(svg);
+            }
+            
+            const blob = new Blob([svgToDownload], { type: 'image/svg+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'diagram-' + Date.now() + '.svg';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            document.getElementById('info').innerHTML = '<strong>✓ SVG Downloaded!</strong> You can now import it into your video editor.';
+        }
+
+        function downloadPNG() {
+            if (!svgElement) return;
+            
+            const scale = parseFloat(document.getElementById('scale').value);
+            const bgColor = document.getElementById('bgColor').value;
+            
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            
+            const svgData = new XMLSerializer().serializeToString(svgElement);
+            const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            
+            const img = new Image();
+            img.onload = function() {
+                canvas.width = img.width * scale;
+                canvas.height = img.height * scale;
+                
+                if (bgColor !== 'transparent') {
+                    ctx.fillStyle = bgColor;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
+                
+                ctx.scale(scale, scale);
+                ctx.drawImage(img, 0, 0);
+                
+                canvas.toBlob(function(blob) {
+                    const pngUrl = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = pngUrl;
+                    a.download = 'diagram-' + Date.now() + '.png';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(pngUrl);
+                    URL.revokeObjectURL(url);
+                    
+                    document.getElementById('info').innerHTML = `<strong>✓ PNG Downloaded!</strong> Resolution: ${canvas.width}×${canvas.height}px at ${scale}x scale. Ready for your video editor!`;
+                });
+            };
+            img.src = url;
+        }
+
+        window.addEventListener('load', () => {
+            renderDiagram();
+        });
+    </script>
+</body>
+</html>
